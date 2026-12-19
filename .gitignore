@@ -1,0 +1,12 @@
+# Build output
+build/
+.lock-waf*
+.waf*/
+node_modules/
+
+# Screenshots from the emulator, saved in the project root
+/*.png
+
+# Local tooling
+.claude/settings.local.json
+.DS_Store

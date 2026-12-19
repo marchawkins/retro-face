@@ -1,0 +1,21 @@
+{
+	"include": [
+	 "$(MODDABLE)/examples/manifest_mod.json",
+	 "$(MODDABLE)/examples/manifest_typings.json"
+	],
+	"modules": {
+	 "*": "./main"
+	},
+	"resources": {
+	 "*-alpha": [
+	  {
+	   "source": "./assets/NotoSans-Bold",
+	   "size": 72,
+	   "monochrome": true,
+	   "blocks": [
+	    "Basic Latin"
+	   ]
+	  }
+	 ]
+	}
+}

@@ -1,0 +1,53 @@
+{
+  "name": "retro-face",
+  "author": "Marc Hawkins",
+  "license": "MIT",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Retro Face",
+    "uuid": "0275b09d-698d-42a5-bbb5-80961dcf8237",
+    "projectType": "moddable",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": [
+      "REQUEST",
+      "TEMP",
+      "CODE",
+      "IS_DAY",
+      "HIGH",
+      "LOW"
+    ],
+    "resources": {
+      "media": []
+    },
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To get the forecast from Open-Meteo",
+        "required": true
+      }
+    ]
+  }
+}
