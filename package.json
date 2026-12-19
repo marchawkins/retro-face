@@ -18,6 +18,9 @@
       "emery",
       "gabbro"
     ],
+    "capabilities": [
+      "health"
+    ],
     "watchapp": {
       "watchface": true
     },

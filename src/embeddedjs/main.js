@@ -1,42 +1,55 @@
 import Poco from "commodetto/Poco";
 import Battery from "embedded:sensor/Battery";
 import Message from "pebble/message";
+import Health from "pebble/health";
 import parseBMF from "commodetto/parseBMF";
 import parseRLE from "commodetto/parseRLE";
 
 let render = new Poco(screen);
 
-// Custom font, built from assets/NotoSans-Bold.ttf by manifest.json.
+// Custom fonts, built from assets/GermaniaOne-Regular.ttf by manifest.json.
 function getFont(name, size) {
 	const font = parseBMF(new Resource(`${name}-${size}.fnt`));
 	font.bitmap = parseRLE(new Resource(`${name}-${size}-alpha.bm4`));
 	return font;
 }
 
-const timeFont = getFont("NotoSans-Bold", 72);
-const dateFont = new render.Font("Gothic-Bold", 28);
+const FONT = "Audiowide-Regular";
+// Audiowide is wide: 52 px fits "12:59" and 24 px fits "WEDNESDAY".
+const timeFont = getFont(FONT, 52);
+const dateFont = getFont(FONT, 24);
 const black = render.makeColor(0, 0, 0);
 const white = render.makeColor(255, 255, 255);
-// Inverted = white on black.
-const INVERTED = true;
-const fg = INVERTED ? white : black;
-const bg = INVERTED ? black : white;
+// Retro robot-poster palette, nearest Pebble colors, on near-black ink:
+// red-orange time, teal day name, cream for everything else, mustard accents.
+const redOrange = render.makeColor(255, 85, 0);	// Orange (~#E8553A)
+const teal = render.makeColor(85, 170, 170);	// Cadet Blue (~#3E9A9A)
+const mustard = render.makeColor(255, 170, 0);	// Chrome Yellow (~#F2B632)
+const cream = render.makeColor(255, 255, 170);	// Pastel Yellow
+const fg = cream;
+const bg = black;
 const red = render.makeColor(255, 0, 0);
-const green = render.makeColor(0, 170, 0);
+const green = teal;	// battery fill when healthy
 // Shared by the battery percentage and the temperature so the two corners match.
-const statusFont = new render.Font("Gothic-Bold", 24);
+const statusFont = getFont(FONT, 18);
 const sunColor = render.makeColor(255, 170, 0);
-const yellow = render.makeColor(255, 255, 0);
+const yellow = mustard;
 const cloudColor = render.makeColor(170, 170, 170);
 const rainColor = render.makeColor(0, 85, 255);
 const snowColor = render.makeColor(85, 170, 255);
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
-	"Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const GAP = 4;
-// The 72 px font's line box has empty space under the digits; skip it in the layout.
-const TIME_TRIM = 18;
+const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+	"JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+// Audiowide's line box is 1.275 em tall: 0.29 em of it sits above the
+// capitals and digits, and 0.285 em below the baseline for descenders.
+// Trim those so the visible ink is what gets centered.
+const capTop = font => Math.round(font.height * 0.29 / 1.275);
+const descent = font => Math.round(font.height * 0.285 / 1.275);
+const LINE_GAP = 6;	// between the day name and the date
+// Between the time and the day name: the same clear space as between the
+// day and the date.
+const GAP = LINE_GAP + capTop(dateFont);
 
 // Battery icon geometry (emery, 200x228).
 const BATT_W = 24;
@@ -58,6 +71,53 @@ const battery = new Battery({
 	}
 });
 batteryState = battery.sample();
+
+// Today's step count from Pebble Health, re-read every minute.
+let steps = null;
+
+function readSteps() {
+	try {
+		steps = Health.metric.get("step count") | 0;
+	} catch (e) {
+		steps = null;
+	}
+}
+readSteps();
+
+// Pixel-art sneaker drawn left of the step count: '#' is the shoe
+// (foreground), 'r' the mustard sole, '.' is left as background (the gaps
+// in the upper read as laces).
+const SNEAKER = [
+	".######.............",
+	".#######............",
+	".########...........",
+	".#######.##.........",
+	".#########.##.......",
+	".###########.##.....",
+	".################...",
+	".#################..",
+	".##################.",
+	"####################",
+	"rrrrrrrrrrrrrrrrrrrr",
+	".rrrrrrrrrrrrrrrrrr.",
+];
+const SNEAKER_W = SNEAKER[0].length;
+const SNEAKER_H = SNEAKER.length;
+
+function drawPixelArt(art, x, y, colors) {
+	art.forEach((row, dy) => {
+		for (let i = 0; i < row.length;) {
+			const c = row[i];
+			let j = i + 1;
+			while (j < row.length && row[j] === c) j++;
+			if (c !== ".") render.fillRectangle(colors[c], x + i, y + dy, j - i, 1);
+			i = j;
+		}
+	});
+}
+
+// "8432" -> "8,432"
+const withCommas = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 // Weather: the phone fetches Open-Meteo and sends just five numbers, every 30 minutes.
 const WEATHER_KEY = "weather";
@@ -208,6 +268,16 @@ function drawBattery() {
 		drawBolt(labelX - BOLT_W - 3, y + (BATT_H - BOLT_H) / 2);
 }
 
+// Sneaker icon and step count, centered together at the bottom.
+function drawSteps(y) {
+	const label = steps === null ? "--" : withCommas(steps);
+	const textW = render.getTextWidth(label, statusFont);
+	const x = (render.width - SNEAKER_W - 6 - textW) / 2 | 0;
+	const baseline = y + statusFont.height - descent(statusFont);
+	drawPixelArt(SNEAKER, x, baseline - SNEAKER_H, { "#": fg, r: mustard });
+	render.drawText(label, statusFont, fg, x + SNEAKER_W + 6, y);
+}
+
 function draw() {
 	const now = new Date;
 
@@ -215,22 +285,33 @@ function draw() {
 	if (hours === 0) hours = 12;
 	const minutes = String(now.getMinutes()).padStart(2, "0");
 	const time = `${hours}:${minutes}`;
-	const date = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+	const day = DAYS[now.getDay()];
+	const date = `${MONTHS[now.getMonth()]} ${now.getDate()}`;
 
 	render.begin();
 	render.fillRectangle(bg, 0, 0, render.width, render.height);
 	drawBattery();
 	drawWeather();
 
-	// Center the time + date block vertically as a unit.
-	const blockHeight = timeFont.height - TIME_TRIM + GAP + dateFont.height;
-	const top = (render.height - blockHeight) / 2;
+	// Time, then the day name and date on two lines (one line at a size
+	// this big is too wide for "Wednesday, Sep 30"). The block is centered
+	// vertically on its visible ink, between the status row and the steps.
+	const timeH = timeFont.height - capTop(timeFont) - descent(timeFont);
+	const dateLine = dateFont.height - descent(dateFont) + LINE_GAP;
+	const blockHeight = timeH + GAP + dateLine * 2 - LINE_GAP - capTop(dateFont);
+	const areaTop = BATT_MARGIN + statusFont.height - descent(statusFont);
+	// Steps sit at the bottom, mirroring the status row's margin.
+	const stepsY = render.height - BATT_MARGIN - statusFont.height + descent(statusFont);
+	const areaBottom = stepsY + capTop(statusFont);
+	let y = areaTop + ((areaBottom - areaTop - blockHeight) / 2 | 0) - capTop(timeFont);
 
-	render.drawText(time, timeFont, fg,
-		(render.width - render.getTextWidth(time, timeFont)) / 2, top);
-	render.drawText(date, dateFont, fg,
-		(render.width - render.getTextWidth(date, dateFont)) / 2,
-		top + timeFont.height - TIME_TRIM + GAP);
+	const centered = (text, font, y, color = fg) => render.drawText(text, font, color,
+		(render.width - render.getTextWidth(text, font)) / 2 | 0, y);
+	centered(time, timeFont, y, redOrange);
+	y += timeFont.height - descent(timeFont) + GAP - capTop(dateFont);
+	centered(day, dateFont, y, teal);
+	centered(date, dateFont, y + dateLine);
+	drawSteps(stepsY);
 
 	render.end();
 }
@@ -239,6 +320,7 @@ watch.addEventListener("minutechange", () => {
 	// Every 30 minutes, and every minute until the first reading arrives
 	// (the first try can fail, e.g. while the phone asks for location access).
 	if (!weather || new Date().getMinutes() % 30 === 0) requestWeather();
+	readSteps();
 	draw();
 });
 
