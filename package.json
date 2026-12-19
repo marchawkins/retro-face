@@ -30,7 +30,8 @@
       "CODE",
       "IS_DAY",
       "HIGH",
-      "LOW"
+      "LOW",
+      "POP"
     ],
     "resources": {
       "media": []
