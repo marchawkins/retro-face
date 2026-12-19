@@ -7,7 +7,7 @@ import parseRLE from "commodetto/parseRLE";
 
 let render = new Poco(screen);
 
-// Custom fonts, built from assets/GermaniaOne-Regular.ttf by manifest.json.
+// Custom fonts, built from the TTFs in assets/ by manifest.json.
 function getFont(name, size) {
 	const font = parseBMF(new Resource(`${name}-${size}.fnt`));
 	font.bitmap = parseRLE(new Resource(`${name}-${size}-alpha.bm4`));
